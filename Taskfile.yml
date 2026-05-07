@@ -1,0 +1,115 @@
+version: "3"
+
+vars:
+  GO: go
+  BIN_DIR: "{{.TASKFILE_DIR}}/bin"
+  GOLANGCI_LINT_VERSION: v2.11.4
+  GOLANGCI_LINT: "{{.BIN_DIR}}/golangci-lint"
+  GOIMPORTS: "{{.BIN_DIR}}/goimports"
+  BINARY_NAME: golang_template
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
+
+  bootstrap:
+    desc: Install local development tools
+    cmds:
+      - mkdir -p "{{.BIN_DIR}}"
+      - GOBIN="{{.BIN_DIR}}" {{.GO}} install golang.org/x/tools/cmd/goimports@latest
+      - GOBIN="{{.BIN_DIR}}" {{.GO}} install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}
+
+  tidy:
+    desc: Tidy Go modules
+    cmds:
+      - "{{.GO}} mod tidy"
+
+  fmt:
+    desc: Format Go files with gofmt and goimports
+    deps:
+      - bootstrap
+    cmds:
+      - |
+        files="$(find . -type f -name '*.go' -not -path './vendor/*' -not -path './third_party/*')"
+        if [ -n "$files" ]; then
+          gofmt -w $files
+          "{{.GOIMPORTS}}" -w $files
+        fi
+
+  checkfmt:
+    desc: Verify Go formatting
+    deps:
+      - bootstrap
+    cmds:
+      - |
+        files="$(find . -type f -name '*.go' -not -path './vendor/*' -not -path './third_party/*')"
+        if [ -n "$files" ]; then
+          test -z "$(gofmt -l $files | tee /dev/stderr)"
+          test -z "$("{{.GOIMPORTS}}" -l $files | tee /dev/stderr)"
+        fi
+
+  lint:
+    desc: Run strict golangci-lint
+    deps:
+      - bootstrap
+    cmds:
+      - "{{.GOLANGCI_LINT}} run ./..."
+
+  lint-fix:
+    desc: Run golangci-lint with autofix
+    deps:
+      - bootstrap
+    cmds:
+      - "{{.GOLANGCI_LINT}} run --fix ./..."
+
+  test:
+    desc: Run all tests
+    cmds:
+      - "{{.GO}} test ./..."
+
+  test-verbose:
+    desc: Run all tests with verbose output and coverage
+    cmds:
+      - "{{.GO}} test -v -cover ./..."
+
+  race:
+    desc: Run all tests with the race detector
+    env:
+      CGO_ENABLED: "1"
+    cmds:
+      - "{{.GO}} test -race ./..."
+
+  build:
+    desc: Build all packages
+    cmds:
+      - "{{.GO}} build -buildvcs=false -v ./..."
+
+  build-binary:
+    desc: Build the golang_template binary
+    cmds:
+      - mkdir -p "{{.BIN_DIR}}"
+      - "{{.GO}} build -buildvcs=false -trimpath -o {{.BIN_DIR}}/{{.BINARY_NAME}} ./cmd/{{.BINARY_NAME}}"
+
+  generate:
+    desc: Run go generate and format generated output
+    cmds:
+      - "{{.GO}} generate ./..."
+      - task: fmt
+
+  validate:
+    desc: Run repository-specific validation
+    cmds:
+      - echo "No repository-specific validation configured"
+
+  ci:
+    desc: Run local CI equivalent
+    cmds:
+      - task: tidy
+      - task: test
+      - task: fmt
+      - task: validate
+      - task: lint
+      - task: race
+      - task: build

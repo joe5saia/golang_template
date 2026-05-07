@@ -1,0 +1,20 @@
+# Binaries and local tools
+/bin/
+/dist/
+*.test
+*.out
+
+# Coverage and profiling
+coverage.txt
+coverage.out
+*.coverprofile
+*.prof
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
+
+# Local environment files
+.env
+.env.*

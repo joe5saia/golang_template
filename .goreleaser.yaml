@@ -1,0 +1,54 @@
+version: 2
+
+project_name: golang_template
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: golang_template
+    main: ./cmd/golang_template
+    binary: golang_template
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - >-
+        -s -w
+        -X github.com/joe5saia/golang_template/internal/buildinfo.version={{.Version}}
+        -X github.com/joe5saia/golang_template/internal/buildinfo.commit={{.Commit}}
+        -X github.com/joe5saia/golang_template/internal/buildinfo.date={{.Date}}
+
+archives:
+  - id: golang_template
+    builds:
+      - golang_template
+    name_template: >-
+      {{ .ProjectName }}_
+      {{- .Version }}_
+      {{- .Os }}_
+      {{- .Arch }}
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
